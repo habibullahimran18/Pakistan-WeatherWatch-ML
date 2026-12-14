@@ -1,15 +1,21 @@
 /**
- * POST /api/ml/predict — same-origin proxy to the Project 2 FastAPI service.
+ * POST /api/ml/predict — optional server-side proxy to the Project 2 FastAPI service.
  *
- * The Python inference API (Pakistan-WeatherWatch/api/main.py, default
- * http://localhost:8005) owns all validation and inference; this route simply
- * forwards the JSON body and relays the response, so the browser never needs
- * to reach the Python port directly.
+ * NOTE: the Weather Prediction section now calls the ML API directly from the
+ * browser (NEXT_PUBLIC_API_BASE_URL); this route is kept for server-side use
+ * and local development. Target URL resolution order:
+ *   1. ML_API_URL (server-side env, e.g. http://localhost:8005)
+ *   2. NEXT_PUBLIC_API_BASE_URL (shared with the browser)
+ *   3. http://localhost:8005 (local dev default)
  */
 
 import { NextRequest, NextResponse } from "next/server";
 
-const ML_API_URL = (process.env.ML_API_URL ?? "http://localhost:8005").replace(/\/$/, "");
+const ML_API_URL = (
+  process.env.ML_API_URL ??
+  process.env.NEXT_PUBLIC_API_BASE_URL ??
+  "http://localhost:8005"
+).replace(/\/$/, "");
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -32,15 +38,14 @@ export async function POST(request: NextRequest) {
       status: response.status,
     });
   } catch (error) {
-    const unavailable =
-      error instanceof Error &&
-      (error.name === "TypeError" || (error as NodeJS.ErrnoException).code === "ECONNREFUSED");
     console.error("[api/ml/predict]", error);
+    const reason = error instanceof Error ? error.message : String(error);
     return NextResponse.json(
       {
-        error: unavailable
-          ? "The ML prediction service is not reachable. Start it with: python -m uvicorn api.main:app --port 8005 (inside Pakistan-WeatherWatch)."
-          : "Failed to reach the ML prediction service.",
+        error:
+          `Failed to reach the ML prediction service at ${ML_API_URL} (${reason}). ` +
+          `Start it locally with: python -m uvicorn api.main:app --port 8005 ` +
+          `(inside Pakistan-WeatherWatch), or set ML_API_URL / NEXT_PUBLIC_API_BASE_URL.`,
       },
       { status: 503 }
     );
