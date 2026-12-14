@@ -1,0 +1,43 @@
+{
+    "project": "Project 2 - scikit-learn ML Pipeline",
+    "task": "Predict a day's maximum temperature using the previous day's weather",
+    "target": "temperature_max",
+    "features": [
+        "year",
+        "month",
+        "day",
+        "previous_day_temperature_max",
+        "previous_day_temperature_min",
+        "previous_day_temperature_mean",
+        "previous_day_precipitation",
+        "previous_day_rain",
+        "previous_day_wind_speed_max",
+        "previous_day_wind_gusts_max",
+        "city"
+    ],
+    "lag_features": [
+        "previous_day_temperature_max",
+        "previous_day_temperature_min",
+        "previous_day_temperature_mean",
+        "previous_day_precipitation",
+        "previous_day_rain",
+        "previous_day_wind_speed_max",
+        "previous_day_wind_gusts_max"
+    ],
+    "total_rows_after_lag_creation": 3650,
+    "training_rows": 2920,
+    "held_out_test_rows": 730,
+    "held_out_period_starts": "2025-08-08",
+    "cross_validation": "3-fold date-grouped expanding TimeSeriesSplit",
+    "scoring_for_search": "negative mean absolute error",
+    "best_cross_validation_mae": 1.5099141244983552,
+    "best_parameters": {
+        "model__max_depth": 15,
+        "model__n_estimators": 60
+    },
+    "held_out_test_mae": 1.1454301679551706,
+    "held_out_test_rmse": 1.594163775552642,
+    "held_out_test_r2": 0.9331779834170509,
+    "saved_model": "models/weather_next_day_temperature_pipeline.joblib",
+    "reload_prediction_check": true
+}
