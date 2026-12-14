@@ -3,10 +3,16 @@
 /**
  * WEATHER PREDICTION — Project 2 ML integration.
  *
- * Calls the FastAPI inference service (via the same-origin Next.js proxy
- * /api/ml/predict) which loads the saved Random Forest pipeline. The form
- * collects the previous day's weather plus the target date — exactly the
- * 11 features the trained pipeline expects. Nothing is retrained here.
+ * Calls the FastAPI inference service DIRECTLY from the browser using
+ * NEXT_PUBLIC_API_BASE_URL (default: the hosted ML API on Vercel). The API
+ * loads the saved Random Forest pipeline; the form collects the previous
+ * day's weather plus the target date — exactly the 11 features the trained
+ * pipeline expects. Nothing is retrained here.
+ *
+ * Local development: put NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8005 in
+ * .env.local and start the API with `python -m uvicorn api.main:app --port 8005`
+ * inside Pakistan-WeatherWatch. (The same-origin proxies /api/ml/* still exist
+ * for server-side use, but the browser no longer depends on them.)
  */
 
 import { useMemo, useState } from "react";
