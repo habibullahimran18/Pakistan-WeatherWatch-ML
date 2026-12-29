@@ -3,10 +3,16 @@
 /**
  * WEATHER PREDICTION — Project 2 ML integration.
  *
- * Calls the FastAPI inference service (via the same-origin Next.js proxy
- * /api/ml/predict) which loads the saved Random Forest pipeline. The form
- * collects the previous day's weather plus the target date — exactly the
- * 11 features the trained pipeline expects. Nothing is retrained here.
+ * Calls the FastAPI inference service DIRECTLY from the browser using
+ * NEXT_PUBLIC_API_BASE_URL (default: the hosted ML API on Vercel). The API
+ * loads the saved Random Forest pipeline; the form collects the previous
+ * day's weather plus the target date — exactly the 11 features the trained
+ * pipeline expects. Nothing is retrained here.
+ *
+ * Local development: put NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8005 in
+ * .env.local and start the API with `python -m uvicorn api.main:app --port 8005`
+ * inside Pakistan-WeatherWatch. (The same-origin proxies /api/ml/* still exist
+ * for server-side use, but the browser no longer depends on them.)
  */
 
 import { useMemo, useState } from "react";
@@ -89,6 +95,12 @@ type FormState = {
   windSpeedMax: string;
   windGustsMax: string;
 };
+
+// Base URL of the Project 2 FastAPI inference service. NEXT_PUBLIC_ vars are
+// inlined at build time, so changing it on Vercel requires a redeploy.
+const ML_API_BASE = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://pakistan-weatherwatch-api.vercel.app"
+).replace(/\/+$/, "");
 
 const EMPTY_FORM: FormState = {
   city: "Lahore",
@@ -245,29 +257,47 @@ export default function SectionPrediction() {
 
     setLoading(true);
     try {
-      const res = await fetch("/api/ml/predict", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          city: form.city,
-          target_date: form.targetDate,
-          previous_day_temperature_max: n("temperatureMax"),
-          previous_day_temperature_min: n("temperatureMin"),
-          previous_day_temperature_mean: n("temperatureMean"),
-          previous_day_precipitation: n("precipitation"),
-          previous_day_rain: n("rain"),
-          previous_day_wind_speed_max: n("windSpeedMax"),
-          previous_day_wind_gusts_max: n("windGustsMax"),
-        }),
-      });
+      // Browser -> ML API directly (CORS is enabled on the FastAPI service).
+      let res: Response;
+      try {
+        res = await fetch(`${ML_API_BASE}/predict`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            city: form.city,
+            target_date: form.targetDate,
+            previous_day_temperature_max: n("temperatureMax"),
+            previous_day_temperature_min: n("temperatureMin"),
+            previous_day_temperature_mean: n("temperatureMean"),
+            previous_day_precipitation: n("precipitation"),
+            previous_day_rain: n("rain"),
+            previous_day_wind_speed_max: n("windSpeedMax"),
+            previous_day_wind_gusts_max: n("windGustsMax"),
+          }),
+        });
+      } catch (networkError) {
+        // Real network-level failure (DNS, refused, CORS block, offline…)
+        const reason =
+          networkError instanceof Error ? networkError.message : "request failed";
+        throw new Error(
+          `Network error — could not reach the ML API at ${ML_API_BASE}/predict. ` +
+          `Reason: ${reason}. Check that the ML API is deployed and that ` +
+          `NEXT_PUBLIC_API_BASE_URL points to its base URL.`
+        );
+      }
       const payload = await res.json().catch(() => null);
       if (!res.ok) {
+        // Relay the API's actual HTTP error (FastAPI validation detail, 503, …)
         const detail = Array.isArray(payload?.detail)
           ? payload.detail.map((d: { msg?: string }) => d.msg).join("; ")
           : typeof payload?.detail === "string"
             ? payload.detail
             : payload?.error;
-        throw new Error(detail ?? `Prediction failed (HTTP ${res.status}).`);
+        throw new Error(
+          detail
+            ? `ML API error (HTTP ${res.status}): ${detail}`
+            : `ML API returned HTTP ${res.status} with no error detail.`
+        );
       }
       setResult(payload as PredictionResult);
     } catch (e) {
